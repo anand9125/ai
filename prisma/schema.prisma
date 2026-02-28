@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ── Users & Auth ────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  image         String?
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts Account[]
+  sessions Session[]
+  runs     QueryRun[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  provider          String
+  providerAccountId String
+  accessToken       String?
+  refreshToken      String?
+  expiresAt         Int?
+  tokenType         String?
+  scope             String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+}
+
+// ── Agent Runs ──────────────────────────────────────────────────────────
+
+model QueryRun {
+  id               String   @id @default(cuid())
+  userId           String?
+  conversationId   String?
+  task             String
+  answer           String?
+  status           String   @default("running")
+  totalSteps       Int      @default(0)
+  durationMs       Int      @default(0)
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  estimatedCost    Float    @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user  User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  steps QueryStep[]
+
+  @@index([userId])
+  @@index([conversationId])
+  @@index([createdAt])
+  @@index([status])
+}
+
+model QueryStep {
+  id         String   @id @default(cuid())
+  runId      String
+  index      Int
+  reasoning  String
+  tool       String?
+  args       Json?
+  success    Boolean?
+  result     Json?
+  durationMs Int?
+  timestamp  DateTime
+
+  run QueryRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+}
